@@ -63,7 +63,9 @@ void stop_and_run_command(intf_thread_t *intf, vlcrm_command_t command) {
     playlist_t* p_playlist = pl_Get(intf);
     PL_LOCK;
     playlist_item_t* item = playlist_CurrentPlayingItem(p_playlist);
-    if (item != NULL && item->p_input != NULL && item->p_input->i_type == ITEM_TYPE_FILE) {
+    if (item != NULL && item->p_input != NULL &&
+        item->p_input->i_type == ITEM_TYPE_FILE &&
+        playlist_Status(p_playlist) != PLAYLIST_STOPPED) {
         intf->p_sys->command = command;
         playlist_Control(p_playlist, PLAYLIST_STOP, true);
     }
@@ -140,29 +142,31 @@ int on_playlist_input_current(vlc_object_t *p_this, char const * name, vlc_value
     VLC_UNUSED(oldval);
 
     intf_thread_t *intf = (intf_thread_t *) p_data;
+    playlist_t* p_playlist = (playlist_t*) p_this;
+
+    PL_LOCK;
     vlcrm_command_t command = intf->p_sys->command;
-    if (command == VLCRM_NOOP || newval.p_address != NULL) {
+    intf->p_sys->command = VLCRM_NOOP;
+    if (newval.p_address != NULL || command == VLCRM_NOOP) {
+        PL_UNLOCK;
         return VLC_SUCCESS;
     }
-    intf->p_sys->command = VLCRM_NOOP;
 
-    playlist_t* p_playlist = (playlist_t*) p_this;
-    
-    PL_LOCK;
+    char* input_path = NULL;
     playlist_item_t* p_current = playlist_CurrentPlayingItem(p_playlist);
     if (p_current != NULL) {
-        char* input_path = NULL;
         if (command != VLCRM_REMOVE) {
             input_path = vlc_uri2path(p_current->p_input->psz_uri);
         }
         playlist_NodeDelete(p_playlist, p_current);
-        if (input_path != NULL) {
-            run_command(VLC_OBJECT(intf), command, input_path);
-            free(input_path);
-        }
         pick_and_play_next(p_playlist);
     }
     PL_UNLOCK;
+
+    if (input_path != NULL) {
+        run_command(VLC_OBJECT(intf), command, input_path);
+        free(input_path);
+    }
     return VLC_SUCCESS;
 }
 
