@@ -47,6 +47,7 @@ static const vlcrm_key_config_t vlcrm_key_config[] = {
 
 typedef struct intf_sys_t {
     vlcrm_command_t command;
+    int pending_id;
 } intf_sys_t;
 
 static vlcrm_command_t get_command_by_key(intf_thread_t *intf, uint_fast32_t key) {
@@ -67,19 +68,27 @@ static vlcrm_command_t get_command_by_key(intf_thread_t *intf, uint_fast32_t key
     return VLCRM_NOOP;
 }
 
-static void stop_and_run_command(intf_thread_t *intf, vlcrm_command_t command) {
+static void handle_playlist_command(intf_thread_t *intf, playlist_t* p_playlist, vlcrm_command_t command) {
+    playlist_item_t* item = playlist_CurrentPlayingItem(p_playlist);
+    if (item == NULL || item->p_input == NULL) {
+        return;
+    }
+    if (command != VLCRM_REMOVE && item->p_input->i_type != ITEM_TYPE_FILE) {
+        return;
+    }
+    if (playlist_Status(p_playlist) == PLAYLIST_STOPPED) {
+        msg_Dbg(intf, "Playback is stopped, nothing to delete");
+        return;
+    }
+    intf->p_sys->command = command;
+    intf->p_sys->pending_id = item->i_id;
+    playlist_Control(p_playlist, PLAYLIST_STOP, true);
+}
+
+static void handle_key_command(intf_thread_t *intf, vlcrm_command_t command) {
     playlist_t* p_playlist = pl_Get(intf);
     PL_LOCK;
-    playlist_item_t* item = playlist_CurrentPlayingItem(p_playlist);
-    if (item != NULL && item->p_input != NULL &&
-        (command == VLCRM_REMOVE || item->p_input->i_type == ITEM_TYPE_FILE)) {
-        if (playlist_Status(p_playlist) == PLAYLIST_STOPPED) {
-            msg_Dbg(intf, "Playback is stopped, nothing to delete");
-        } else {
-            intf->p_sys->command = command;
-            playlist_Control(p_playlist, PLAYLIST_STOP, true);
-        }
-    }
+    handle_playlist_command(intf, p_playlist, command);
     PL_UNLOCK;
 }
 
@@ -91,7 +100,7 @@ int on_key_press(vlc_object_t * p_this, char const * name, vlc_value_t oldval, v
     intf_thread_t *intf = (intf_thread_t*) p_data;
     vlcrm_command_t command = get_command_by_key(intf, (uint_fast32_t) newval.i_int);
     if (command != VLCRM_NOOP) {
-        stop_and_run_command(intf, command);
+        handle_key_command(intf, command);
     }
     return VLC_SUCCESS;
 }
@@ -147,7 +156,9 @@ int on_playlist_input_current(vlc_object_t *p_this, char const * name, vlc_value
 
     PL_LOCK;
     vlcrm_command_t command = intf->p_sys->command;
+    int pending_id = intf->p_sys->pending_id;
     intf->p_sys->command = VLCRM_NOOP;
+    intf->p_sys->pending_id = 0;
     if (newval.p_address != NULL || command == VLCRM_NOOP) {
         PL_UNLOCK;
         return VLC_SUCCESS;
@@ -155,17 +166,20 @@ int on_playlist_input_current(vlc_object_t *p_this, char const * name, vlc_value
 
     char* input_path = NULL;
     playlist_item_t* p_current = playlist_CurrentPlayingItem(p_playlist);
-    if (p_current != NULL) {
-        if (command != VLCRM_REMOVE) {
-            input_path = vlc_uri2path(p_current->p_input->psz_uri);
-            if (input_path == NULL) {
-                msg_Warn(intf, "Cannot convert URI to a local path: %s",
-                         p_current->p_input->psz_uri);
-            }
-        }
-        playlist_NodeDelete(p_playlist, p_current);
-        pick_and_play_next(p_playlist);
+    if (p_current == NULL || p_current->i_id != pending_id) {
+        PL_UNLOCK;
+        return VLC_SUCCESS;
     }
+
+    if (command != VLCRM_REMOVE) {
+        input_path = vlc_uri2path(p_current->p_input->psz_uri);
+        if (input_path == NULL) {
+            msg_Warn(intf, "Cannot convert URI to a local path: %s",
+                     p_current->p_input->psz_uri);
+        }
+    }
+    playlist_NodeDelete(p_playlist, p_current);
+    pick_and_play_next(p_playlist);
     PL_UNLOCK;
 
     if (input_path != NULL) {
@@ -182,6 +196,7 @@ static int plugin_open(vlc_object_t *obj) {
         return VLC_ENOMEM;
     }
     intf->p_sys->command = VLCRM_NOOP;
+    intf->p_sys->pending_id = 0;
     var_AddCallback(intf->obj.libvlc, "key-pressed", on_key_press, intf);
     var_AddCallback(pl_Get(intf), "input-current", on_playlist_input_current, intf);
     return VLC_SUCCESS;
