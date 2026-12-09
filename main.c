@@ -200,12 +200,12 @@ static void plugin_close(vlc_object_t *obj) {
 vlc_module_begin()
     set_text_domain(MODULE_STRING)
     set_shortname(MODULE_STRING)
-    set_description("Plugin for deleting a currently playing file (" VLCRM_VERSION ")")
+    set_description("Delete/remove playing file")
     set_capability("interface", 0)
     set_callbacks(&plugin_open, &plugin_close)
     set_category(CAT_INTERFACE)
     set_subcategory(SUBCAT_INTERFACE_HOTKEYS)
-    set_section("Hotkeys", NULL)
+    set_section("Hotkeys (vlcrm " VLCRM_VERSION ")", NULL)
     add_string(
         VLCRM_KEY_REMOVE,
         VLCRM_SHIFT_MOD "n",
