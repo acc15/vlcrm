@@ -1,6 +1,6 @@
 # vlcrm
 
-Simple VLC plugin which allows to delete currently playing file using hotkey.
+Simple VLC plugin which allows to delete currently playing file or files removed from the playlist using hotkeys.
 
 ## Prebuilt binaries
 
@@ -115,8 +115,16 @@ Check plugin settings page:
 
 Then just use corresponding hotkeys. 
 
-Note that hotkeys work only in main Video output window (not in playlist or settings window).
-Changes to hotkeys in the settings page are applied on the next key press; no restart is required.
+### Deleting files removed from the playlist
+
+VLC itself only removes items from the playlist. Since VLC does not expose the playlist selection to plugins, deletion is armed for the next removal:
+
+1. Press `Cmd+Shift+Alt+D` (`Ctrl+Shift+Alt+D` on Windows/Linux) to delete files permanently, or `Cmd+Shift+Alt+T` to move them to the Recycle Bin.
+2. Within 30 seconds, select items in the playlist and remove them (`Delete` or `Remove Selected`).
+
+The first batch removed from the current playlist is processed. Arming is one-shot and expires after 30 seconds. Pressing the same arm hotkey again cancels it; pressing the other arm hotkey switches the mode. Any other vlcrm hotkey also cancels the armed state. Any vlcrm hotkey discards a batch that is already queued for deletion. There is no confirmation dialog, so while armed any removal from the current playlist, including `Remove All`, will also affect the files.
+
+Note that hotkeys work only in the main Video output window on macOS (not in the playlist or settings window). On Windows/Linux the playlist also forwards them. Changes to hotkeys in the settings page are applied on the next key press; no restart is required.
 
 Hotkey values use `Ctrl`, `Alt`, `Shift`, `Meta` and `Command` modifiers followed by a key, for example `Ctrl+Shift+n`. Modifier names are case-insensitive, but key names should be lowercase (`n`, not `N`); unknown modifiers or uppercase letters may not match the actual key event.
 
