@@ -5,8 +5,6 @@ endif()
 
 project(vlcrm LANGUAGES C)
 
-add_subdirectory(lib/trashcan)
-
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_SKIP_RPATH true)
@@ -19,8 +17,11 @@ if(MINGW)
     add_compile_options(-Wno-implicit-function-declaration)
 endif()
 
-set(VLC_VERSION 3.0.21)
+add_subdirectory(lib/trashcan)
+
+set(VLC_VERSION 3.0.24)
 set(VLC_NAME vlc-${VLC_VERSION})
+set(VLC_DOWNLOAD_BASE "https://download.videolan.org/pub/videolan/vlc/${VLC_VERSION}")
 set(DEPS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/deps)
 
 function(download_if_absent url path)
@@ -30,8 +31,8 @@ function(download_if_absent url path)
     endif()
 endfunction()
 
-function(download_extract_if_absent url path dir patterns)
-    if(NOT EXISTS "${dir}")
+function(download_extract_if_absent url path dir patterns check)
+    if(NOT EXISTS "${check}")
         download_if_absent("${url}" "${path}")
         file(ARCHIVE_EXTRACT INPUT "${path}" DESTINATION "${dir}" PATTERNS ${patterns})
     endif()
@@ -40,12 +41,13 @@ endfunction()
 if(NOT VLC_HEADERS)
     find_path(VLC_HEADERS_DEFAULT NAMES vlc_common.h vlc_plugin.h PATH_SUFFIXES vlc/plugins NO_CACHE)
     if(NOT VLC_HEADERS_DEFAULT)
-        download_extract_if_absent(
-            "https://download.videolan.org/vlc/last/${VLC_NAME}.tar.xz" 
-            "${DEPS_DIR}/download/${VLC_NAME}.tar.xz" 
-            "${DEPS_DIR}/vlc-src"
-            "${VLC_NAME}/include")
         set(VLC_HEADERS_DEFAULT "${DEPS_DIR}/vlc-src/${VLC_NAME}/include")
+        download_extract_if_absent(
+            "${VLC_DOWNLOAD_BASE}/${VLC_NAME}.tar.xz"
+            "${DEPS_DIR}/download/${VLC_NAME}.tar.xz"
+            "${DEPS_DIR}/vlc-src"
+            "${VLC_NAME}/include"
+            "${VLC_HEADERS_DEFAULT}")
     endif()
 endif()
 set(VLC_HEADERS "${VLC_HEADERS_DEFAULT}" CACHE PATH "Path to libvlccore headers directory")
@@ -67,11 +69,11 @@ if(NOT VLC_LIB)
     if(NOT VLC_LIB_DEFAULT)
         if(APPLE)
             set(VLC_DOWNLOAD_PATH "${DEPS_DIR}/download/${VLC_NAME}-universal.dmg")
-            set(VLC_UNPACK_PATH "${DEPS_DIR}/vlc-bin/macosx/universal")
+            set(VLC_UNPACK_PATH "${DEPS_DIR}/vlc-bin/macosx/${VLC_NAME}/universal")
             set(VLC_LIB_DEFAULT "${VLC_UNPACK_PATH}/libvlccore.dylib")
             if(NOT EXISTS "${VLC_LIB_DEFAULT}")
                 download_if_absent(
-                    "https://download.videolan.org/vlc/last/macosx/${VLC_NAME}-universal.dmg"
+                    "${VLC_DOWNLOAD_BASE}/macosx/${VLC_NAME}-universal.dmg"
                     "${VLC_DOWNLOAD_PATH}"
                 )
                 execute_process(COMMAND hdiutil attach "${VLC_DOWNLOAD_PATH}" 
@@ -88,11 +90,11 @@ if(NOT VLC_LIB)
                 set(VLC_PLATFORM win32)
             endif()
             download_extract_if_absent(
-                "https://download.videolan.org/vlc/last/${VLC_PLATFORM}/${VLC_NAME}-${VLC_PLATFORM}.zip" 
+                "${VLC_DOWNLOAD_BASE}/${VLC_PLATFORM}/${VLC_NAME}-${VLC_PLATFORM}.zip"
                 "${DEPS_DIR}/download/${VLC_NAME}-${VLC_PLATFORM}.zip"
                 "${DEPS_DIR}/vlc-bin/windows/${VLC_PLATFORM}"
                 "${VLC_NAME}/libvlccore.dll"
-            )
+                "${DEPS_DIR}/vlc-bin/windows/${VLC_PLATFORM}/${VLC_NAME}/libvlccore.dll")
             set(VLC_LIB_DEFAULT "${DEPS_DIR}/vlc-bin/windows/${VLC_PLATFORM}/${VLC_NAME}/libvlccore.dll")
         endif()
     endif()

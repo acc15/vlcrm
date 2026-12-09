@@ -5,14 +5,22 @@
 #include <vlc_common.h>
 #include <vlc_plugin.h>
 #include <vlc_interface.h>
-#include <vlc_modules.h>
 #include <vlc_actions.h>
 #include <vlc_playlist.h>
 #include <vlc_input_item.h>
 #include <vlc_url.h>
-#include <vlc_atomic.h>
 
 #include <trashcan.h>
+
+#define VLCRM_KEY_REMOVE "key-remove-current"
+#define VLCRM_KEY_DELETE "key-delete-current"
+#define VLCRM_KEY_TRASH  "key-trash-current"
+
+#ifdef __APPLE__
+# define VLCRM_SHIFT_MOD "Command+Shift+"
+#else
+# define VLCRM_SHIFT_MOD "Ctrl+Shift+"
+#endif
 
 typedef enum vlcrm_command_t {
     VLCRM_NOOP,
@@ -21,23 +29,34 @@ typedef enum vlcrm_command_t {
     VLCRM_TRASH
 } vlcrm_command_t;
 
+typedef struct vlcrm_key_t {
+    uint_fast32_t key;
+    vlcrm_command_t command;
+} vlcrm_key_t;
+
+typedef struct vlcrm_key_config_t {
+    const char *var_name;
+    vlcrm_command_t command;
+} vlcrm_key_config_t;
+
+static const vlcrm_key_config_t vlcrm_key_config[] = {
+    { VLCRM_KEY_REMOVE, VLCRM_REMOVE },
+    { VLCRM_KEY_DELETE, VLCRM_DELETE },
+    { VLCRM_KEY_TRASH,  VLCRM_TRASH  },
+};
+
 typedef struct intf_sys_t {
     vlcrm_command_t command;
-    uint_fast32_t key_remove;
-    uint_fast32_t key_delete;
-    uint_fast32_t key_trash;
+    vlcrm_key_t keys[ARRAY_SIZE(vlcrm_key_config)];
 } intf_sys_t;
 
-vlcrm_command_t get_command_by_key(intf_sys_t* sys, uint_fast32_t key) {
-    if (key == sys->key_remove) {
-        return VLCRM_REMOVE;
-    } else if (key == sys->key_delete) {
-        return VLCRM_DELETE;
-    } else if (key == sys->key_trash) {
-        return VLCRM_TRASH;
-    } else {
-        return VLCRM_NOOP;
+vlcrm_command_t get_command_by_key(const intf_sys_t* sys, uint_fast32_t key) {
+    for (size_t i = 0; i < ARRAY_SIZE(sys->keys); i++) {
+        if (sys->keys[i].key == key) {
+            return sys->keys[i].command;
+        }
     }
+    return VLCRM_NOOP;
 }
 
 void stop_and_run_command(intf_thread_t *intf, vlcrm_command_t command) {
@@ -106,12 +125,9 @@ void run_command(vlc_object_t* p_this, vlcrm_command_t command, const char* path
 }
 
 void pick_and_play_next(playlist_t* p_playlist) {
-    if (playlist_IsEmpty(p_playlist)) {
-        return;
-    }
-    int i_next = var_GetBool( p_playlist, "random" ) ? 0 : p_playlist->i_current_index;
+    int i_next = p_playlist->i_current_index;
     if (i_next < 0 || i_next >= p_playlist->current.i_size) {
-        if (!var_GetBool( p_playlist, "loop" )) {
+        if (!var_GetBool( p_playlist, "loop" ) || p_playlist->current.i_size == 0) {
             return;
         }
         i_next = 0;
@@ -122,7 +138,6 @@ void pick_and_play_next(playlist_t* p_playlist) {
 int on_playlist_input_current(vlc_object_t *p_this, char const * name, vlc_value_t oldval, vlc_value_t newval, void *p_data) {
     VLC_UNUSED(name);
     VLC_UNUSED(oldval);
-    VLC_UNUSED(newval);
 
     intf_thread_t *intf = (intf_thread_t *) p_data;
     vlcrm_command_t command = intf->p_sys->command;
@@ -158,9 +173,10 @@ static int plugin_open(vlc_object_t *obj) {
         return VLC_ENOMEM;
     }
     intf->p_sys->command = VLCRM_NOOP;
-    intf->p_sys->key_remove = parse_key(intf, "key-remove-current");
-    intf->p_sys->key_delete = parse_key(intf, "key-delete-current");
-    intf->p_sys->key_trash = parse_key(intf, "key-trash-current");
+    for (size_t i = 0; i < ARRAY_SIZE(vlcrm_key_config); i++) {
+        intf->p_sys->keys[i].command = vlcrm_key_config[i].command;
+        intf->p_sys->keys[i].key = parse_key(intf, vlcrm_key_config[i].var_name);
+    }
     var_AddCallback(intf->obj.libvlc, "key-pressed", on_key_press, intf);
     var_AddCallback(pl_Get(intf), "input-current", on_playlist_input_current, intf);
     return VLC_SUCCESS;
@@ -186,34 +202,22 @@ vlc_module_begin()
     set_subcategory(SUBCAT_INTERFACE_HOTKEYS)
     set_section("Hotkeys (VLC must be restarted for changes to take effect)", NULL)
     add_string(
-        "key-remove-current", 
-#ifdef __APPLE__
-        "Command+Shift+n", 
-#else
-        "Ctrl+Shift+n",
-#endif
+        VLCRM_KEY_REMOVE,
+        VLCRM_SHIFT_MOD "n",
         "Remove playing item from playlist", 
         "Removes currently playing item from playlist", 
         false
     )
     add_string(
-        "key-delete-current", 
-#ifdef __APPLE__
-        "Command+Shift+d", 
-#else
-        "Ctrl+Shift+d",
-#endif
+        VLCRM_KEY_DELETE,
+        VLCRM_SHIFT_MOD "d",
         "Delete playing file", 
         "Permanently deletes currently playing file", 
         false
     ) 
     add_string(
-        "key-trash-current", 
-#ifdef __APPLE__
-        "Command+Shift+t", 
-#else
-        "Ctrl+Shift+t",
-#endif
+        VLCRM_KEY_TRASH,
+        VLCRM_SHIFT_MOD "t",
         "Move playing file to Recycle Bin", 
         "Moves the currently playing file to the Recycle Bin", 
         false
