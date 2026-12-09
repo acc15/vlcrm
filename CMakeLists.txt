@@ -17,6 +17,9 @@ if(MINGW)
     add_compile_options(-Wno-implicit-function-declaration)
 endif()
 
+if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/lib/trashcan/CMakeLists.txt")
+    message(FATAL_ERROR "lib/trashcan submodule is missing; run: git submodule update --init --recursive")
+endif()
 add_subdirectory(lib/trashcan)
 
 set(VLC_VERSION 3.0.24)
@@ -156,7 +159,7 @@ set(VLC_PLUGINS ${VLC_PLUGINS_DEFAULT} CACHE PATH "Path to plugin installation d
 
 message("VLC_HEADERS=${VLC_HEADERS}, VLC_LIB=${VLC_LIB}, VLC_PLUGINS=${VLC_PLUGINS}")
 
-include_directories(${VLC_HEADERS} lib/trashcan)
+include_directories(${VLC_HEADERS})
 
 add_compile_definitions(MODULE_STRING="${PROJECT_NAME}" VLCRM_VERSION="${PROJECT_VERSION}" __PLUGIN__)
 add_library(vlcrm_plugin SHARED main.c)

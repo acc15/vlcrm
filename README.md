@@ -45,6 +45,8 @@ On MacOS and Windows VLC installation they are absent by default, so it's requir
 
 CMake will automatically download the matching VLC sources if they are not specified using `-DVLC_HEADERS=<path to VLC sources>`.
 
+This repository uses a git submodule for `lib/trashcan`. Clone with `git clone --recursive`, or run `git submodule update --init --recursive` after cloning.
+
 ### Compile
 
     cmake -DCMAKE_BUILD_TYPE=Release -B build && cmake --build build
