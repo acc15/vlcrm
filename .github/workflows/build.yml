@@ -3,6 +3,7 @@ name: build
 on:
   push:
     branches: ["master"]
+    tags: ["v*"]
     paths-ignore: ["README.md", "images/*"]
   pull_request:
     branches: ["master"]
@@ -60,3 +61,27 @@ jobs:
       with:
         name: vlcrm_macos
         path: build/libvlcrm_plugin.dylib
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+    - uses: actions/download-artifact@v8
+      with:
+        path: artifacts
+    - run: |
+        mkdir -p release
+        (cd artifacts/vlcrm_linux && zip -j "$GITHUB_WORKSPACE/release/vlcrm_linux.zip" libvlcrm_plugin.so)
+        (cd artifacts/vlcrm_win32 && zip -j "$GITHUB_WORKSPACE/release/vlcrm_win32.zip" libvlcrm_plugin.dll)
+        (cd artifacts/vlcrm_win64 && zip -j "$GITHUB_WORKSPACE/release/vlcrm_win64.zip" libvlcrm_plugin.dll)
+        (cd artifacts/vlcrm_macos && zip -j "$GITHUB_WORKSPACE/release/vlcrm_macos.zip" libvlcrm_plugin.dylib)
+    - env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        gh release create "$GITHUB_REF_NAME" release/*.zip \
+          --repo "$GITHUB_REPOSITORY" \
+          --title "$GITHUB_REF_NAME" \
+          --generate-notes \
+          --draft

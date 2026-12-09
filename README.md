@@ -6,10 +6,12 @@ Simple VLC plugin which allows to delete currently playing file using hotkey.
 
 ![status](https://github.com/acc15/vlcrm/actions/workflows/build.yml/badge.svg)
 
-* [Windows x86](https://github.com/acc15/vlcrm/releases/download/v1.1.1/vlcrm_win32.zip)
-* [Windows x64](https://github.com/acc15/vlcrm/releases/download/v1.1.1/vlcrm_win64.zip)
-* [Linux x64](https://github.com/acc15/vlcrm/releases/download/v1.1.1/vlcrm_linux.zip)
-* [MacOS](https://github.com/acc15/vlcrm/releases/download/v1.1.1/vlcrm_macos.zip)
+* [Windows x86](https://github.com/acc15/vlcrm/releases/latest/download/vlcrm_win32.zip)
+* [Windows x64](https://github.com/acc15/vlcrm/releases/latest/download/vlcrm_win64.zip)
+* [Linux x64](https://github.com/acc15/vlcrm/releases/latest/download/vlcrm_linux.zip)
+* [MacOS](https://github.com/acc15/vlcrm/releases/latest/download/vlcrm_macos.zip)
+
+These links always point to the latest published release.
 
 You must extract it to VLC plugins directory:
 
