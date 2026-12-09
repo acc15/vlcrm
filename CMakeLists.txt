@@ -77,7 +77,7 @@ if(NOT VLC_HEADERS)
             "${DEPS_DIR}/download/${VLC_NAME}.tar.xz"
             "${DEPS_DIR}/vlc-src"
             "${VLC_NAME}/include"
-            "${VLC_HEADERS_DEFAULT}")
+            "${VLC_HEADERS_DEFAULT}/vlc_common.h")
     endif()
 endif()
 set(VLC_HEADERS "${VLC_HEADERS_DEFAULT}" CACHE PATH "Path to libvlccore headers directory")
@@ -136,6 +136,17 @@ if(NOT VLC_PLUGINS)
         set(VLC_PLUGINS_DEFAULT /Applications/VLC.app/Contents/MacOS/plugins)
     elseif(UNIX)
         set(VLC_PLUGINS_DEFAULT /usr/lib/vlc/plugins/misc)
+        if(NOT EXISTS "${VLC_PLUGINS_DEFAULT}")
+            foreach(dir
+                    "/usr/lib/${CMAKE_LIBRARY_ARCHITECTURE}/vlc/plugins/misc"
+                    /usr/lib64/vlc/plugins/misc
+                    /usr/local/lib/vlc/plugins/misc)
+                if(EXISTS "${dir}")
+                    set(VLC_PLUGINS_DEFAULT "${dir}")
+                    break()
+                endif()
+            endforeach()
+        endif()
     elseif(WIN32)
         # WSL path to default VLC installation
         set(VLC_PLUGINS_DEFAULT "C:/Program Files/VideoLAN/VLC/plugins/misc")

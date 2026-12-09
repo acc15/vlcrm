@@ -29,7 +29,7 @@ Then follow [Running](#running) guide
 
 ### Prerequisites
 
-* VLC 3.0.24+ must be installed. Previous versions may work, but not tested
+* VLC 3.0.20+ must be installed. When VLC headers/library are not found, CMake downloads VLC 3.0.24.
 * CMake 3.31
 * Linux or MacOS with C compiler (`GCC` or `Clang`) with C23 support
 * MinGW-w64 to build Windows binaries
@@ -113,3 +113,5 @@ Then just use corresponding hotkeys.
 
 Note that hotkeys work only in main Video output window (not in playlist or settings window).
 Changes to hotkeys in the settings page are applied on the next key press; no restart is required.
+
+Hotkey values use `Ctrl`, `Alt`, `Shift`, `Meta` and `Command` modifiers followed by a key, for example `Ctrl+Shift+n`. Modifier names are case-insensitive, but key names should be lowercase (`n`, not `N`); unknown modifiers or uppercase letters may not match the actual key event.
