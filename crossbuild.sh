@@ -2,6 +2,9 @@
 
 set -eux
 
+jobs=$(getconf _NPROCESSORS_ONLN 2>/dev/null)
+[ -n "$jobs" ] || jobs=2
+
 build() {
     echo "building $1"
     name="$1"
@@ -10,7 +13,7 @@ build() {
     shift 2
     rm -rf "$build_dir"
     cmake -DCMAKE_BUILD_TYPE=Release "$@" -B "$build_dir"
-    cmake --build "$build_dir"
+    cmake --build "$build_dir" --parallel "$jobs"
     mkdir -p "dist/$name"
     cp "$build_dir/libvlcrm_plugin.$ext" "dist/$name"
 }

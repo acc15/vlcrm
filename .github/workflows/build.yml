@@ -1,42 +1,57 @@
 name: build
+
 on:
   push:
     branches: ["master"]
     paths-ignore: ["README.md", "images/*"]
   pull_request:
     branches: ["master"]
+    paths-ignore: ["README.md", "images/*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   linux:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v5
-    - run: |
-        sudo apt-get install -y libvlccore-dev mingw-w64 mingw-w64-common
-        cmake -B build -S . -DCMAKE_BUILD_TYPE=Release
-        cmake --build build
-        cmake -B build/win64 -S . -DCMAKE_BUILD_TYPE=Release --toolchain ./toolchains/mingw-w64.cmake 
-        cmake --build build/win64
-        cmake -B build/win32 -S . -DCMAKE_SYSTEM_PROCESSOR=i686 -DCMAKE_BUILD_TYPE=Release --toolchain ./toolchains/mingw-w64.cmake
-        cmake --build build/win32
+    - uses: actions/cache@v4
+      with:
+        path: deps/download
+        key: ${{ runner.os }}-vlc-${{ hashFiles('CMakeLists.txt') }}
+        restore-keys: ${{ runner.os }}-vlc-
+    - run: sudo apt-get update && sudo apt-get install -y libvlccore-dev mingw-w64
+    - run: ./crossbuild.sh
     - uses: actions/upload-artifact@v4
       with:
         name: vlcrm_linux
-        path: build/libvlcrm_plugin.so
-    - uses: actions/upload-artifact@v4
-      with:
-        name: vlcrm_win64
-        path: build/win64/libvlcrm_plugin.dll
+        path: dist/linux/libvlcrm_plugin.so
     - uses: actions/upload-artifact@v4
       with:
         name: vlcrm_win32
-        path: build/win32/libvlcrm_plugin.dll
+        path: dist/win32/libvlcrm_plugin.dll
+    - uses: actions/upload-artifact@v4
+      with:
+        name: vlcrm_win64
+        path: dist/win64/libvlcrm_plugin.dll
   macos:
     runs-on: macos-latest
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v5
+    - uses: actions/cache@v4
+      with:
+        path: deps/download
+        key: ${{ runner.os }}-vlc-${{ hashFiles('CMakeLists.txt') }}
+        restore-keys: ${{ runner.os }}-vlc-
     - run: |
         cmake -B build -S . -DCMAKE_BUILD_TYPE=Release
-        cmake --build build
+        cmake --build build --parallel 2
     - uses: actions/upload-artifact@v4
       with:
         name: vlcrm_macos

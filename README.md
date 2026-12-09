@@ -15,13 +15,13 @@ You must extract it to VLC plugins directory:
 
 * Windows: `C:\Program Files\VideoLAN\VLC\plugins\misc`
 * MacOS: `/Applications/VLC.app/Contents/MacOS/plugins`
-* Linux: `/usr/lib/vlc/plugins/misc`
+* Linux: `/usr/lib/vlc/plugins/misc` (on Debian/Ubuntu: `/usr/lib/x86_64-linux-gnu/vlc/plugins/misc`)
 
 And update VLC plugin cache:
 
 * Windows: `"C:\Program Files\VideoLAN\VLC\vlc-cache-gen.exe" "C:\Program Files\VideoLAN\VLC\plugins"` (Run as Administrator)
 * MacOS: `/Applications/VLC.app/Contents/MacOS/vlc --reset-plugins-cache`
-* Linux: `sudo /usr/lib/vlc/vlc-cache-gen /usr/lib/vlc/plugins`
+* Linux: `sudo /usr/lib/vlc/vlc-cache-gen /usr/lib/vlc/plugins` (Debian/Ubuntu: `/usr/lib/x86_64-linux-gnu/vlc/plugins`)
 
 Then follow [Running](#running) guide
 
@@ -29,9 +29,9 @@ Then follow [Running](#running) guide
 
 ### Prerequisites
 
-* VLC 3.0.20+ must be installed. Previous versions may work, but not tested
-* CMake 3.20.0
-* Linux or MacOS with C compiler (`GCC` or `Clang`) with C 17 support
+* VLC 3.0.24+ must be installed. Previous versions may work, but not tested
+* CMake 3.31
+* Linux or MacOS with C compiler (`GCC` or `Clang`) with C23 support
 * MinGW-w64 to build Windows binaries
 
 VLC recommends compile Windows binaries using MinGW: https://wiki.videolan.org/Win32Compile
@@ -43,7 +43,7 @@ and located in `/usr/include/vlc/plugins/` directory.
 
 On MacOS and Windows VLC installation they are absent by default, so it's required to download VLC sources to get those headers.
 
-CMake will automatically download them using `FetchContent` feature if they are not specified using `-DVLC_HEADERS=<path to VLC sources>`.
+CMake will automatically download the matching VLC sources if they are not specified using `-DVLC_HEADERS=<path to VLC sources>`.
 
 ### Compile
 
@@ -69,11 +69,11 @@ then building is pretty straight-forward using `mingw` compiler:
 
 By default CMake will assume default VLC install locations:
 
-* Windows: `C:\Program Files\VideoLAN\VLC` (`/mnt/c/Program Files/VideoLAN/VLC` will be used actually assuming WSL by default as `VLC_LIB`)
+* Windows: `C:\Program Files\VideoLAN\VLC`
 * MacOS: `/Applications/VLC.app/Contents/MacOS`
-* Linux: `/usr/lib`
+* Linux: system `libvlccore` from the default library search paths
 
-and also it will download VLC sources if they aren't found in `/usr/include/vlc/plugins/` directory. 
+and also it will download VLC sources and binaries if they aren't found.
 
 There are 3 CMake variables which allows to customize where to search for `libvlccore` headers, library and where to put builded plugin:
 
@@ -82,6 +82,8 @@ There are 3 CMake variables which allows to customize where to search for `libvl
 | `VLC_HEADERS` | Path to `libvlccore` headers directory. It's `include` directory of VLC sources |
 | `VLC_LIB`     | Path to `libvlccore.[dll/so/dylib]` shared library                              |
 | `VLC_PLUGINS` | Path to plugin installation directory                                           |
+
+On macOS the plugin is built as a universal binary (`arm64;x86_64`) by default. Override this with `-DCMAKE_OSX_ARCHITECTURES=<arch>` if needed.
 
 To specify your own custom directories you can run `cmake` as follows:
 
@@ -110,4 +112,4 @@ Check plugin settings page:
 Then just use corresponding hotkeys. 
 
 Note that hotkeys work only in main Video output window (not in playlist or settings window).
-If you change the hotkey in the settings page, you will need to restart VLC for the new hotkey to take effect.
+Changes to hotkeys in the settings page are applied on the next key press; no restart is required.

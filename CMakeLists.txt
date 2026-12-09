@@ -1,11 +1,11 @@
-cmake_minimum_required(VERSION 3.22)
-if(APPLE)
-    set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64") # For Universal Binary (Intel and Apple Silicon)
+cmake_minimum_required(VERSION 3.31)
+if(APPLE AND NOT CMAKE_OSX_ARCHITECTURES)
+    set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "macOS architectures")
 endif()
 
-project(vlcrm LANGUAGES C)
+project(vlcrm VERSION 1.2.0 LANGUAGES C)
 
-set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD 23)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_SKIP_RPATH true)
 
@@ -25,10 +25,40 @@ set(VLC_DOWNLOAD_BASE "https://download.videolan.org/pub/videolan/vlc/${VLC_VERS
 set(DEPS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/deps)
 
 function(download_if_absent url path)
-    if(NOT EXISTS "${path}")
-        message("Downloading ${url} to ${path}")
-        file(DOWNLOAD "${url}" "${path}")
+    if(EXISTS "${path}")
+        return()
     endif()
+
+    set(part "${path}.part")
+    message("Downloading ${url} to ${path}")
+    file(DOWNLOAD "${url}" "${part}" TLS_VERIFY ON STATUS status)
+    list(GET status 0 status_code)
+    list(GET status 1 status_text)
+    if(NOT status_code EQUAL 0)
+        file(REMOVE "${part}")
+        message(FATAL_ERROR "Failed to download ${url}: ${status_text}")
+    endif()
+
+    # VLC publishes a .sha256 next to each archive, so no hashes need to be
+    # maintained here. Verification is skipped only if that file is missing.
+    set(hash_file "${path}.sha256")
+    file(DOWNLOAD "${url}.sha256" "${hash_file}" TLS_VERIFY ON STATUS hash_status)
+    list(GET hash_status 0 hash_code)
+    if(hash_code EQUAL 0)
+        file(READ "${hash_file}" hash_line)
+        string(REGEX MATCH "^[0-9a-fA-F]+" expected_sha256 "${hash_line}")
+        string(TOLOWER "${expected_sha256}" expected_sha256)
+        file(SHA256 "${part}" actual_sha256)
+        if(NOT "${actual_sha256}" STREQUAL "${expected_sha256}")
+            file(REMOVE "${part}" "${hash_file}")
+            message(FATAL_ERROR "SHA256 mismatch for ${url}")
+        endif()
+    else()
+        message(WARNING "Cannot verify ${url}: SHA256 file is unavailable")
+    endif()
+    file(REMOVE "${hash_file}")
+
+    file(RENAME "${part}" "${path}")
 endfunction()
 
 function(download_extract_if_absent url path dir patterns check)
@@ -117,7 +147,7 @@ message("VLC_HEADERS=${VLC_HEADERS}, VLC_LIB=${VLC_LIB}, VLC_PLUGINS=${VLC_PLUGI
 
 include_directories(${VLC_HEADERS} lib/trashcan)
 
-add_compile_definitions(MODULE_STRING="${PROJECT_NAME}" __PLUGIN__)
+add_compile_definitions(MODULE_STRING="${PROJECT_NAME}" VLCRM_VERSION="${PROJECT_VERSION}" __PLUGIN__)
 add_library(vlcrm_plugin SHARED main.c)
 target_link_libraries(vlcrm_plugin "${VLC_LIB}" trashcan)
 
