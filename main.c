@@ -143,34 +143,30 @@ static void pick_and_play_next(playlist_t* p_playlist) {
     playlist_Control(p_playlist, PLAYLIST_VIEWPLAY, true, NULL, p_playlist->current.p_elems[i_next]);
 }
 
-int on_playlist_input_current(vlc_object_t *p_this, char const * name, vlc_value_t oldval, vlc_value_t newval, void *p_data) {
-    VLC_UNUSED(name);
-    VLC_UNUSED(oldval);
 
-    intf_thread_t *intf = (intf_thread_t *) p_data;
-    playlist_t* p_playlist = (playlist_t*) p_this;
+/* Called with PL_LOCK held. Returns the file path to process after unlocking. */
+static char* process_command(intf_thread_t *intf, playlist_t* p_playlist,
+                             vlcrm_command_t command, vlc_value_t newval) {
+    PL_ASSERT_LOCKED;
 
-    PL_LOCK;
-    vlcrm_command_t command = intf->p_sys->command;
     int pending_id = intf->p_sys->pending_id;
+
     intf->p_sys->command = VLCRM_NOOP;
     intf->p_sys->pending_id = 0;
+
     if (newval.p_address != NULL || command == VLCRM_NOOP) {
-        PL_UNLOCK;
-        return VLC_SUCCESS;
+        return NULL;
     }
 
     char* input_path = NULL;
     playlist_item_t* p_current = playlist_CurrentPlayingItem(p_playlist);
     if (p_current == NULL || p_current->i_id != pending_id) {
-        PL_UNLOCK;
-        return VLC_SUCCESS;
+        return NULL;
     }
 
     input_item_t* p_input = p_current->p_input;
     if (p_input == NULL) {
-        PL_UNLOCK;
-        return VLC_SUCCESS;
+        return NULL;
     }
 
     if (command != VLCRM_REMOVE) {
@@ -184,14 +180,29 @@ int on_playlist_input_current(vlc_object_t *p_this, char const * name, vlc_value
         }
         free(uri);
     }
+
     playlist_NodeDelete(p_playlist, p_current);
     pick_and_play_next(p_playlist);
+    return input_path;
+}
+
+int on_playlist_input_current(vlc_object_t *p_this, char const * name, vlc_value_t oldval, vlc_value_t newval, void *p_data) {
+    VLC_UNUSED(name);
+    VLC_UNUSED(oldval);
+
+    intf_thread_t* intf = (intf_thread_t *) p_data;
+    playlist_t* p_playlist = (playlist_t*) p_this;
+
+    PL_LOCK;
+    vlcrm_command_t command = intf->p_sys->command;
+    char* input_path = process_command(intf, p_playlist, command, newval);
     PL_UNLOCK;
 
     if (input_path != NULL) {
         run_command(VLC_OBJECT(intf), command, input_path);
         free(input_path);
     }
+
     return VLC_SUCCESS;
 }
 
