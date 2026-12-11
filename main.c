@@ -21,11 +21,7 @@
 #define VLCRM_KEY_DELETE "key-delete-current"
 #define VLCRM_KEY_TRASH  "key-trash-current"
 
-#ifdef __APPLE__
-# define VLCRM_SHIFT_MOD "Command+Shift+"
-#else
-# define VLCRM_SHIFT_MOD "Ctrl+Shift+"
-#endif
+#define VLCRM_SHIFT_MOD "Ctrl+Shift+"
 
 typedef enum vlcrm_command_t {
     VLCRM_NOOP,

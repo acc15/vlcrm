@@ -119,3 +119,5 @@ Note that hotkeys work only in main Video output window (not in playlist or sett
 Changes to hotkeys in the settings page are applied on the next key press; no restart is required.
 
 Hotkey values use `Ctrl`, `Alt`, `Shift`, `Meta` and `Command` modifiers followed by a key, for example `Ctrl+Shift+n`. Modifier names are case-insensitive, but key names should be lowercase (`n`, not `N`); unknown modifiers or uppercase letters may not match the actual key event.
+
+The default hotkeys use `Ctrl+Shift+` on all platforms, including macOS. On macOS you can replace `Ctrl` with `Command` if you prefer the native modifier.
