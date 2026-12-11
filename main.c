@@ -171,12 +171,22 @@ int on_playlist_input_current(vlc_object_t *p_this, char const * name, vlc_value
         return VLC_SUCCESS;
     }
 
+    input_item_t* p_input = p_current->p_input;
+    if (p_input == NULL) {
+        PL_UNLOCK;
+        return VLC_SUCCESS;
+    }
+
     if (command != VLCRM_REMOVE) {
-        input_path = vlc_uri2path(p_current->p_input->psz_uri);
+        char* uri = input_item_GetURI(p_input);
+        if (uri != NULL) {
+            input_path = vlc_uri2path(uri);
+        }
         if (input_path == NULL) {
             msg_Warn(intf, "Cannot convert URI to a local path: %s",
-                     p_current->p_input->psz_uri);
+                     uri != NULL ? uri : "(null)");
         }
+        free(uri);
     }
     playlist_NodeDelete(p_playlist, p_current);
     pick_and_play_next(p_playlist);
